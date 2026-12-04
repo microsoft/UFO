@@ -167,52 +167,25 @@ class ExcelWinCOMReceiver(WinCOMReceiverBasic):
             ws = self.com_object.Sheets(sheet_name)
             used_range = ws.UsedRange
             start_col = used_range.Column
-            total_cols = used_range.Columns.Count
-            last_col = start_col + total_cols - 1
+            columns = list(range(start_col, start_col + used_range.Columns.Count))
+            headers = {}
+            for col in columns:
+                value = ws.Cells(1, col).Value
+                if value is not None and str(value).strip():
+                    headers[col] = str(value).strip()
 
-            non_empty_columns = []
-            empty_columns = []
+            rank = {name: i for i, name in enumerate(dict.fromkeys(desired_order))}
+            ordered = iter(sorted(headers, key=lambda col: rank.get(headers[col], len(rank))))
+            target = [next(ordered) if col in headers else col for col in columns]
 
-            for col in range(1, last_col + 1):
-                cell_value = ws.Cells(1, col).Value
-                if cell_value and str(cell_value).strip():
-                    non_empty_columns.append((str(cell_value).strip(), col))
-                else:
-                    empty_columns.append(col)
-
-            print("📌 Non-empty columns:", [x[0] for x in non_empty_columns])
-            print("📌 Empty columns at:", empty_columns)
-
-            name_to_col = {name: col for name, col in non_empty_columns}
-
-            column_data = []
-            for name in desired_order:
-                if name in name_to_col:
-                    col_index = name_to_col[name]
-                    data = []
-                    row = 1
-                    while True:
-                        value = ws.Cells(row, col_index).Value
-                        if value is None and row > 100:
-                            break
-                        data.append(value)
-                        row += 1
-                    column_data.append((name, data))
-                else:
-                    print(f"⚠️ Column '{name}' not found, skipping.")
-
-            for _, col_index in sorted(non_empty_columns, key=lambda x: -x[1]):
-                ws.Columns(col_index).Delete()
-
-            insert_offset = 1
-            for name, data in column_data:
-                insert_pos = self.get_nth_non_empty_position(
-                    insert_offset, empty_columns
-                )
-                print(f"✅ Inserting '{name}' at position {insert_pos}")
-                for row_index, value in enumerate(data, start=1):
-                    ws.Cells(row_index, insert_pos).Value = value
-                insert_offset += 1
+            # Move whole columns so Excel updates formulas and references to the moved cells.
+            for offset, column in enumerate(target):
+                if columns[offset] == column:
+                    continue
+                source = columns.index(column, offset + 1)
+                ws.Columns(start_col + source).Cut()
+                ws.Columns(start_col + offset).Insert()
+                columns.insert(offset, columns.pop(source))
 
             return f"Columns reordered successfully into: {desired_order}"
 
