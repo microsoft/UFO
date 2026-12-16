@@ -111,6 +111,13 @@ _SENSITIVE_CONTROL_PATTERNS: List[re.Pattern] = [
 
 # Dangerous global keyboard shortcuts (pywinauto and common textual notations).
 _DANGEROUS_KEY_PATTERNS: List[re.Pattern] = [
+    # Ctrl+Enter (send / submit from an editor)
+    re.compile(
+        r"(?:\^|\{(?:VK_CONTROL|CONTROL|CTRL|LCONTROL|RCONTROL)(?:\s+down)?\})\s*"
+        r"(?:\{(?:ENTER|RETURN|VK_RETURN)(?:\s+\d+)?\}|~|[\r\n])|"
+        r"\bctrl\s*\+\s*(?:enter|return)\b",
+        re.IGNORECASE,
+    ),
     # Alt+F4 (close window / application)
     re.compile(
         r"(?:%|(?:\{(?:VK_MENU|ALT|LMENU|RMENU)(?:\s+down)?\}))\s*\{F4(?:\s+\d+)?\}|\balt\s*\+\s*f4\b",
