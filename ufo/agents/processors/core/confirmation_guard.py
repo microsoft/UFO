@@ -113,12 +113,12 @@ _SENSITIVE_CONTROL_PATTERNS: List[re.Pattern] = [
 _DANGEROUS_KEY_PATTERNS: List[re.Pattern] = [
     # Alt+F4 (close window / application)
     re.compile(
-        r"(?:%|(?:\{(?:VK_MENU|ALT|LMENU|RMENU)\}))\s*\{F4\}|\balt\s*\+\s*f4\b",
+        r"(?:%|(?:\{(?:VK_MENU|ALT|LMENU|RMENU)(?:\s+down)?\}))\s*\{F4(?:\s+\d+)?\}|\balt\s*\+\s*f4\b",
         re.IGNORECASE,
     ),
     # Shift+Delete (permanent delete bypassing Recycle Bin)
     re.compile(
-        r"(?:\+|(?:\{(?:VK_SHIFT|SHIFT|LSHIFT|RSHIFT)\}))\s*\{(?:DELETE|DEL)\}|"
+        r"(?:\+|(?:\{(?:VK_SHIFT|SHIFT|LSHIFT|RSHIFT)(?:\s+down)?\}))\s*\{(?:DELETE|DEL)(?:\s+\d+)?\}|"
         r"\bshift\s*\+\s*(?:delete|del)\b",
         re.IGNORECASE,
     ),
