@@ -131,7 +131,7 @@ _DANGEROUS_KEY_PATTERNS: List[re.Pattern] = [
 
 # Keys that activate a focused UI button/control.
 _ACTIVATION_KEY_PATTERN = re.compile(
-    r"(?:\{(?:ENTER|RETURN|SPACE)(?:\s+\d+)?\}|~|[\r\n])",
+    r"(?:\{(?:ENTER|RETURN|SPACE|VK_RETURN|VK_SPACE)(?:\s+\d+)?\}|~|[\r\n])",
     re.IGNORECASE,
 )
 
