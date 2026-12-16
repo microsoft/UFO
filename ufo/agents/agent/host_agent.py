@@ -18,11 +18,13 @@ from ufo.agents.agent.app_agent import AppAgent, OpenAIOperatorAgent
 from ufo.agents.agent.basic import AgentRegistry, BasicAgent
 from ufo.agents.memory.blackboard import Blackboard
 from ufo.agents.processors.host_agent_processor import HostAgentProcessor
+from ufo.agents.processors.schemas.actions import ActionCommandInfo
 from ufo.agents.processors.schemas.response_schema import HostAgentResponse
 from ufo.agents.states.host_agent_state import ContinueHostAgentState, HostAgentStatus
 from config.config_loader import get_ufo_config
 from aip.messages import Command, MCPToolInfo
 from ufo.llm import AgentType
+from ufo.module import interactor
 from ufo.module.context import Context, ContextNames
 from ufo.prompter.agent_prompter import HostAgentPrompter
 
@@ -362,11 +364,40 @@ class HostAgent(BasicAgent):
 
         return app_agent
 
-    def process_confirmation(self) -> None:
+    def process_confirmation(self) -> bool:
         """
-        TODO: Process the confirmation.
+        Process the user confirmation for a pending HostAgent action.
+        :return: The decision.
         """
-        pass
+        if self._processor is None:
+            raise RuntimeError("No processor is available for confirmation")
+        context = self._processor.processing_context
+        action: Optional[ActionCommandInfo] = context.get_local("pending_action")
+        if not action or context.get_local("confirmation_decision") is not None:
+            raise RuntimeError("No action is awaiting confirmation")
+
+        action_text = ActionCommandInfo.to_string(action.function, action.arguments)
+        target_text = (
+            action.target.name if action.target else action.function or self.name
+        )
+        decision = not ufo_config.system.safe_guard or interactor.sensitive_step_asker(
+            action_text, target_text
+        )
+        context.set_local("confirmation_decision", decision)
+
+        if not decision:
+            console.print("❌ The user has canceled the action.", style="red")
+
+        return decision
+
+    async def process_resume(self) -> None:
+        """Apply the user's decision to the stored action exactly once."""
+        if self._processor is None:
+            raise RuntimeError("No processor is available to resume")
+        try:
+            await self._processor.resume()
+        finally:
+            self.status = self._processor.processing_context.get_local("status")
 
     def _display_agent_comment(self, comment: str) -> None:
         """

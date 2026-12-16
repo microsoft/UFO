@@ -7,7 +7,10 @@ from typing import Any, Dict, List, Optional
 from config.config_loader import get_ufo_config
 from aip.messages import MCPToolInfo
 from ufo.prompter.basic import BasicPrompter
-from ufo.prompter.prompt_sanitizer import sanitize_user_input
+from ufo.prompter.prompt_sanitizer import (
+    sanitize_structured_input,
+    sanitize_user_input,
+)
 
 
 class HostAgentPrompter(BasicPrompter):
@@ -75,7 +78,7 @@ class HostAgentPrompter(BasicPrompter):
         return: The prompt for action selection.
         """
         prompt = self.prompt_template["user"].format(
-            control_item=json.dumps(control_item),
+            control_item=sanitize_structured_input(control_item, "control_item"),
             prev_plan=json.dumps(prev_plan),
             prev_subtask=json.dumps(prev_subtask),
             user_request=sanitize_user_input(user_request, "user_request"),
@@ -265,13 +268,15 @@ class AppAgentPrompter(BasicPrompter):
         return: The prompt for action selection.
         """
         prompt = self.prompt_template["user"].format(
-            control_item=json.dumps(control_item),
+            control_item=sanitize_structured_input(control_item, "control_item"),
             prev_subtask=json.dumps(prev_subtask),
             prev_plan=json.dumps(prev_plan),
             user_request=sanitize_user_input(user_request, "user_request"),
             subtask=sanitize_user_input(subtask, "subtask"),
-            current_application=current_application,
-            host_message=json.dumps(host_message),
+            current_application=sanitize_user_input(
+                current_application, "current_application"
+            ),
+            host_message=sanitize_structured_input(host_message, "host_message"),
             retrieved_docs=sanitize_user_input(retrieved_docs, "retrieved_docs"),
             last_success_actions=json.dumps(last_success_actions),
         )

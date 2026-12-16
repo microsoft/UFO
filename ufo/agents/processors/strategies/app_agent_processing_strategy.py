@@ -33,6 +33,10 @@ from ufo.agents.processors.context.processing_context import (
     ProcessingPhase,
     ProcessingResult,
 )
+from ufo.agents.processors.core.confirmation_guard import (
+    evaluate_app_batch_confirmation,
+    resolve_app_action_target,
+)
 from ufo.agents.processors.core.strategy_dependency import depends_on, provides
 from ufo.agents.processors.schemas.actions import (
     ActionCommandInfo,
@@ -1351,6 +1355,7 @@ class AppActionExecutionStrategy(BaseProcessingStrategy):
 
             pending_actions = context.get_local("pending_actions")
             decision = context.get_local("confirmation_decision")
+            application_window_info = context.get_local("application_window_info")
             if pending_actions is None:
                 response_actions = parsed_response.action
                 actions = (
@@ -1358,16 +1363,26 @@ class AppActionExecutionStrategy(BaseProcessingStrategy):
                     if isinstance(response_actions, ActionCommandInfo)
                     else response_actions or []
                 )
-                if ufo_config.system.safe_guard and any(
-                    action.status == "CONFIRM" for action in actions
-                ):
+                guard_decision = (
+                    evaluate_app_batch_confirmation(
+                        actions, annotation_dict, application_window_info
+                    )
+                    if ufo_config.system.safe_guard
+                    else None
+                )
+                if guard_decision and guard_decision.required:
+                    self.logger.info(
+                        f"Pausing action batch for user confirmation: {guard_decision.reason}"
+                    )
                     # Snapshot the entire batch: approval must not authorize a later response.
                     pending_actions = [
                         action.model_copy(deep=True) for action in actions
                     ]
                     for action in pending_actions:
                         action.result = Result(status=ResultStatus.NONE)
-                        target = annotation_dict.get(action.arguments.get("id"))
+                        target = resolve_app_action_target(
+                            action, annotation_dict, application_window_info
+                        )
                         action.target = target.model_copy(deep=True) if target else None
                     context.update_local(
                         {
@@ -1404,7 +1419,7 @@ class AppActionExecutionStrategy(BaseProcessingStrategy):
                 }
             )
             for action in actions:
-                if action.status == "CONFIRM":
+                if (action.status or "").strip().upper() == "CONFIRM":
                     action.status = "CONTINUE"
 
             if decision is False:
@@ -1558,11 +1573,11 @@ class AppActionExecutionStrategy(BaseProcessingStrategy):
             ), "Mismatch in actions and execution results length"
 
             for i, action in enumerate(actions):
-
-                target_control = None
                 if action.arguments and "id" in action.arguments:
                     control_id = action.arguments["id"]
-                    target_control = annotation_dict.get(control_id)
+                    target_control = (annotation_dict or {}).get(control_id)
+                    if target_control is None and control_id is not None:
+                        target_control = (annotation_dict or {}).get(str(control_id))
                     action.target = target_control
                 action.result = execution_results[i]
 

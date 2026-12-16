@@ -238,6 +238,53 @@ class AssignHostAgentState(HostAgentState):
 
 
 @HostAgentStateManager.register
+class ConfirmHostAgentState(HostAgentState):
+    """
+    The class for the confirm host agent state.
+    """
+
+    def __init__(self) -> None:
+        """
+        Initialize the confirm state.
+        """
+        self._confirm = None
+
+    async def handle(
+        self, agent: "HostAgent", context: Optional["Context"] = None
+    ) -> None:
+        """
+        Handle the agent for the current step.
+        :param agent: The agent to handle.
+        :param context: The context for the agent and session.
+        """
+        self._confirm = agent.process_confirmation()
+        await agent.process_resume()
+
+    def next_state(self, agent: "HostAgent") -> AgentState:
+        """
+        Get the next state of the agent.
+        :param agent: The current agent.
+        :return: The state for the next step.
+        """
+        return super().next_state(agent)
+
+    def is_round_end(self) -> bool:
+        """
+        Check if the round ends.
+        :return: True if the round ends, False otherwise.
+        """
+        return False
+
+    @classmethod
+    def name(cls) -> str:
+        """
+        The class name of the state.
+        :return: The class name of the state.
+        """
+        return HostAgentStatus.CONFIRM.value
+
+
+@HostAgentStateManager.register
 class PendingHostAgentState(HostAgentState):
     """
     The class for the pending host agent state.
