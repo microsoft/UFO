@@ -232,6 +232,9 @@ def resolve_app_action_target(
 
 
 def _is_dangerous_keys(keys: str) -> bool:
+    keys = re.sub(
+        r"\{VK_(F4|DELETE)(\s+\d+)?\}", r"{\1\2}", keys, flags=re.IGNORECASE
+    )
     return any(pattern.search(keys) for pattern in _DANGEROUS_KEY_PATTERNS)
 
 
