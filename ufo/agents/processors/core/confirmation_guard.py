@@ -124,7 +124,7 @@ _DANGEROUS_KEY_PATTERNS: List[re.Pattern] = [
     ),
     # Win+R (Windows Run dialog)
     re.compile(
-        r"\{(?:VK_LWIN|VK_RWIN|LWIN|RWIN)\}\s*r\b|\bwin\s*\+\s*r\b",
+        r"\{(?:VK_LWIN|VK_RWIN|LWIN|RWIN)(?:\s+down)?\}\s*r\b|\bwin\s*\+\s*r\b",
         re.IGNORECASE,
     ),
 ]
