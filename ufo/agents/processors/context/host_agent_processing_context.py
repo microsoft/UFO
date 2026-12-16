@@ -34,6 +34,9 @@ class HostAgentProcessorContext(BasicProcessorContext):
     screenshot_paths: Dict[str, str] = field(default_factory=dict)
 
     # Action and control information
+    pending_action: Optional[ActionCommandInfo] = None
+    confirmation_decision: Optional[bool] = None
+    action_execution_started: bool = False
     action_info: Optional[ActionCommandInfo] = None
 
     target: Optional[TargetInfo] = None

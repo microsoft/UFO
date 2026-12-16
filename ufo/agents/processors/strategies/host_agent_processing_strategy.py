@@ -17,6 +17,7 @@ while providing enhanced modularity, error handling, and extensibility.
 """
 
 import asyncio
+import copy
 import json
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
@@ -25,6 +26,9 @@ from ufo import utils
 from ufo.agents.memory.memory import MemoryItem
 from ufo.agents.processors.context.host_agent_processing_context import (
     HostAgentProcessorContext,
+)
+from ufo.agents.processors.core.confirmation_guard import (
+    evaluate_host_action_confirmation,
 )
 from ufo.agents.processors.core.processor_framework import (
     ProcessingContext,
@@ -706,10 +710,14 @@ class HostLLMInteractionStrategy(BaseProcessingStrategy):
 @provides(
     "execution_result",
     "action_info",
+    "action",
+    "function_call",
+    "arguments",
     "selected_target_id",
     "selected_application_root",
     "assigned_third_party_agent",
     "target",
+    "status",
 )
 class HostActionExecutionStrategy(BaseProcessingStrategy):
     """
@@ -751,7 +759,10 @@ class HostActionExecutionStrategy(BaseProcessingStrategy):
                     phase=ProcessingPhase.ACTION_EXECUTION,
                 )
 
-            function_name: str = context.get_local("function_name")
+            if context.get_local("action_execution_started", False):
+                raise RuntimeError("This action has already been consumed")
+
+            function_name: str = context.get_local("function_name") or ""
 
             target_registry: TargetRegistry = context.get_local("target_registry")
             command_dispatcher = context.global_context.command_dispatcher
@@ -764,45 +775,149 @@ class HostActionExecutionStrategy(BaseProcessingStrategy):
                 "assigned_third_party_agent", ""
             )
 
-            self.logger.info(f"Executing action: {function_name}")
+            pending_action: Optional[ActionCommandInfo] = context.get_local(
+                "pending_action"
+            )
+            decision: Optional[bool] = context.get_local("confirmation_decision")
 
-            # Execute the appropriate action based on function name
-            if function_name == self.SELECT_APPLICATION_COMMAND:
-                execution_result = await self._execute_application_selection(
-                    parsed_response, target_registry, command_dispatcher
-                )
-                # Get target info for context updates
-                target_id = (
-                    parsed_response.arguments.get("id")
-                    if parsed_response.arguments
+            if pending_action is None:
+                guard_decision = (
+                    evaluate_host_action_confirmation(
+                        function_name,
+                        parsed_response.status,
+                        parsed_response.arguments,
+                    )
+                    if ufo_config.system.safe_guard
                     else None
                 )
-                target = (
-                    target_registry.get(target_id)
-                    if target_registry and target_id
-                    else None
+                if guard_decision and guard_decision.required:
+                    self.logger.info(
+                        f"Pausing HostAgent action for user confirmation: {guard_decision.reason}"
+                    )
+                    args_copy = copy.deepcopy(parsed_response.arguments or {})
+                    target_id = args_copy.get("id")
+                    target_obj = (
+                        target_registry.get(target_id)
+                        if target_registry and target_id is not None
+                        else None
+                    )
+                    if target_obj is None and target_registry and target_id is not None:
+                        target_obj = target_registry.get(str(target_id))
+                    pending_action = ActionCommandInfo(
+                        function=function_name,
+                        arguments=args_copy,
+                        status=parsed_response.status or "",
+                        target=target_obj.model_copy(deep=True) if target_obj else None,
+                        result=Result(status=ResultStatus.NONE),
+                    )
+                    context.update_local(
+                        {
+                            "pending_action": pending_action,
+                            "confirmation_decision": None,
+                        }
+                    )
+                    decision = None
+
+            if pending_action is not None and decision is None:
+                self.logger.info("HostAgent action is awaiting user confirmation")
+                return ProcessingResult(
+                    success=True,
+                    data={
+                        "execution_result": [],
+                        "action_info": pending_action,
+                        "action": [pending_action.model_dump()],
+                        "function_call": pending_action.function,
+                        "arguments": pending_action.arguments,
+                        "target": pending_action.target,
+                        "selected_target_id": selected_target_id,
+                        "selected_application_root": selected_application_root,
+                        "assigned_third_party_agent": assigned_third_party_agent,
+                        "status": "CONFIRM",
+                    },
+                    phase=ProcessingPhase.ACTION_EXECUTION,
                 )
-                selected_target_id = target_id
-                selected_application_root = ""
-                assigned_third_party_agent = ""
 
-                if target:
-                    if target.kind == TargetKind.THIRD_PARTY_AGENT:
-                        assigned_third_party_agent = target.name
-                    else:
-                        if execution_result and execution_result[0].result:
-                            selected_application_root = execution_result[0].result.get(
-                                "root_name", ""
-                            )
+            # Consume before awaiting dispatch, including when dispatch fails or is cancelled.
+            context.update_local(
+                {
+                    "pending_action": None,
+                    "confirmation_decision": None,
+                    "action_execution_started": True,
+                }
+            )
 
+            if pending_action is not None:
+                active_action = pending_action
             else:
-                execution_result = await self._execute_generic_command(
-                    parsed_response, command_dispatcher
+                active_action = ActionCommandInfo(
+                    function=function_name,
+                    arguments=copy.deepcopy(parsed_response.arguments or {}),
+                    status=parsed_response.status or "",
                 )
+
+            active_function = active_action.function
+            self.logger.info(f"Executing action: {active_function}")
+
+            if decision is False:
+                self.logger.info(
+                    "User declined HostAgent action; no commands dispatched"
+                )
+                execution_result = [
+                    Result(
+                        status=ResultStatus.SKIPPED,
+                        result="User declined confirmation",
+                    )
+                ]
+                status = "FINISH"
+            else:
+                # Execute the appropriate action based on function name
+                if active_function == self.SELECT_APPLICATION_COMMAND:
+                    execution_result = await self._execute_application_selection(
+                        active_action, target_registry, command_dispatcher
+                    )
+                    # Get target info for context updates
+                    target_id = (
+                        active_action.arguments.get("id")
+                        if active_action.arguments
+                        else None
+                    )
+                    target = (
+                        target_registry.get(target_id)
+                        if target_registry and target_id
+                        else None
+                    )
+                    selected_target_id = target_id
+                    selected_application_root = ""
+                    assigned_third_party_agent = ""
+
+                    if target:
+                        if target.kind == TargetKind.THIRD_PARTY_AGENT:
+                            assigned_third_party_agent = target.name
+                        else:
+                            if execution_result and execution_result[0].result:
+                                selected_application_root = execution_result[
+                                    0
+                                ].result.get("root_name", "")
+                else:
+                    execution_result = await self._execute_generic_command(
+                        active_action, command_dispatcher
+                    )
+
+                if (active_action.status or "").strip().upper() == "CONFIRM":
+                    status = (
+                        "ASSIGN"
+                        if active_function == self.SELECT_APPLICATION_COMMAND
+                        and selected_target_id
+                        else "CONTINUE"
+                    )
+                else:
+                    status = active_action.status
+
+            active_action.status = status
 
             # Create action info for memory and tracking
             action_info = self._create_action_info(
-                parsed_response, execution_result, target_registry, selected_target_id
+                active_action, execution_result, target_registry, selected_target_id
             )
 
             return ProcessingResult(
@@ -810,17 +925,28 @@ class HostActionExecutionStrategy(BaseProcessingStrategy):
                 data={
                     "execution_result": execution_result,
                     "action_info": action_info,
+                    "action": [action_info.model_dump()],
+                    "function_call": action_info.function or "",
+                    "arguments": action_info.arguments,
                     "target": action_info.target,
                     "selected_target_id": selected_target_id,
                     "selected_application_root": selected_application_root,
                     "assigned_third_party_agent": assigned_third_party_agent,
+                    "status": status,
                 },
                 phase=ProcessingPhase.ACTION_EXECUTION,
             )
 
+        except asyncio.CancelledError:
+            context.set_local("status", "ERROR")
+            self.logger.error(
+                "HostAgent action dispatch was cancelled; the action will not be retried"
+            )
+            raise
         except Exception as e:
             error_msg = f"Host action execution failed: {str(e)}"
             self.logger.error(error_msg)
+            context.set_local("status", "ERROR")
             return self.handle_error(e, ProcessingPhase.ACTION_EXECUTION, context)
 
     async def _execute_application_selection(
@@ -1065,6 +1191,17 @@ class HostMemoryUpdateStrategy(BaseProcessingStrategy):
         :return: ProcessingResult with memory update results or error information
         """
         try:
+            if context.get_local("pending_action") is not None:
+                return ProcessingResult(
+                    success=True,
+                    data={
+                        "additional_memory": None,
+                        "memory_item": None,
+                        "memory_keys_count": 0,
+                    },
+                    phase=ProcessingPhase.MEMORY_UPDATE,
+                )
+
             # Extract all needed variables from context
             parsed_response = context.get_local("parsed_response")
 

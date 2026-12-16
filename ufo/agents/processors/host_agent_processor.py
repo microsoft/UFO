@@ -18,8 +18,8 @@ while providing enhanced modularity, error handling, and extensibility.
 
 
 import logging
+import time
 from typing import TYPE_CHECKING, Any, Dict, Type
-from unittest import result
 
 from rich.console import Console
 from rich.panel import Panel
@@ -145,6 +145,12 @@ class HostAgentProcessor(ProcessorTemplate):
         """
 
         super()._finalize_processing_context(processing_context)
+        if processing_context.get_local("pending_action") is not None:
+            return
+        self._promote_host_context(processing_context)
+
+    def _promote_host_context(self, processing_context: ProcessingContext) -> None:
+        """Promote HostAgent-specific execution results to the global context."""
         try:
             # Update SUBTASK if available
             subtask = processing_context.get_local("subtask")
@@ -181,6 +187,44 @@ class HostAgentProcessor(ProcessorTemplate):
 
         except Exception as e:
             self.logger.warning(f"Failed to update ContextNames from results: {e}")
+
+    async def resume(self) -> ProcessingResult:
+        """Resolve a pending HostAgent action without repeating data collection or inference."""
+        context = self.processing_context
+        if (
+            context.get_local("pending_action") is None
+            or context.get_local("confirmation_decision") is None
+            or context.get_local("action_execution_started")
+        ):
+            self.logger.error(
+                "Cannot resume without an unconsumed confirmation decision"
+            )
+            raise RuntimeError("No pending action with a confirmation decision")
+
+        approved = bool(context.get_local("confirmation_decision"))
+        start_time = time.time()
+        result = ProcessingResult(success=True, data={})
+        for phase in (ProcessingPhase.ACTION_EXECUTION, ProcessingPhase.MEMORY_UPDATE):
+            strategy = self.strategies[phase]
+            phase_start = time.time()
+            result = await strategy.execute(self.agent, context)
+            result.execution_time = time.time() - phase_start
+            result.phase = phase
+            context.set_phase_result(phase, result)
+            if not result.success:
+                context.set_local("status", "ERROR")
+                for middleware in self.middleware_chain:
+                    await middleware.on_error(self, RuntimeError(result.error))
+                break
+            context.update_local(result.data)
+
+        if approved and result.success and context.get_local("status") != "ERROR":
+            self._promote_host_context(context)
+
+        result.execution_time = time.time() - start_time
+        for middleware in reversed(self.middleware_chain):
+            await middleware.after_process(self, result)
+        return result
 
 
 class HostAgentLoggingMiddleware(EnhancedLoggingMiddleware):
