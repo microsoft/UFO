@@ -62,7 +62,8 @@ class HostAgentProcessorContext(BasicProcessorContext):
         Returns fields corresponding to HostAgentAdditionalMemory.
         """
         return [
-            "step",  # Step
+            "session_step",
+            "step",  # Older contexts may provide this field.
             "observation",  # Observation
             "thought",  # Thought
             "status",  # Status
