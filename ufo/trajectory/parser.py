@@ -324,38 +324,31 @@ class Trajectory:
         """
         return self.load_screenshot(self.final_screenshot_path)
 
+    def _count_by_index(self, *keys: str, first_round_step: bool = False) -> int:
+        """Count zero-based indices in current and older response logs."""
+        last_index = -1
+        for entry in self.step_log:
+            row_keys = keys
+            if first_round_step and entry.get("round_num") == 0:
+                # Older HostAgent logs only kept the per-round step. It equals
+                # the global step in round zero, before the first round reset.
+                row_keys = (*keys, "round_step")
+            for key in row_keys:
+                index = entry.get(key)
+                if isinstance(index, int):
+                    last_index = max(last_index, index)
+                    break
+        return last_index + 1
+
     @property
     def round_number(self) -> int:
-        """
-        :return: The total number of rounds.
-        """
-
-        round_numbers = [
-            self.step_log[i].get("Round")
-            for i in range(len(self.step_log))
-            if isinstance(self.step_log[i].get("Round"), int)
-        ]
-
-        if len(round_numbers) == 0:
-            return 0
-
-        return max(round_numbers) + 1
+        """Return the total number of rounds."""
+        return self._count_by_index("round_num", "Round")
 
     @property
     def step_number(self) -> int:
-        """
-        :return: The total number of steps.
-        """
-        step_numbers = [
-            self.step_log[i].get("Step")
-            for i in range(len(self.step_log))
-            if isinstance(self.step_log[i].get("Step"), int)
-        ]
-
-        if len(step_numbers) == 0:
-            return 0
-
-        return max(step_numbers) + 1
+        """Return the total number of steps."""
+        return self._count_by_index("session_step", "step", "Step", first_round_step=True)
 
     @property
     def structured_data(self) -> Dict[str, Any]:
