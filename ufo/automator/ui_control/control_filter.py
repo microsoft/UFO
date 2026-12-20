@@ -146,7 +146,7 @@ class BasicControlFilter:
             nltk.download("stopwords")
             stopwords_list = nltk.corpus.stopwords.words("english")
 
-        return [keyword for keyword in keywords if keyword in stopwords_list]
+        return [keyword for keyword in keywords if keyword.lower() not in stopwords_list]
 
     @staticmethod
     def cos_sim(embedding1, embedding2) -> float:
