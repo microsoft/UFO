@@ -72,9 +72,14 @@ class VirtualUIAElementInfo(
         return self._rect
 
     @property
-    def rectangle(self):
-        """Override the rectangle property to return the bounding box."""
-        return self._rect
+    def enabled(self) -> bool:
+        """Override the enabled property for virtual elements without a live COM pointer."""
+        return True
+
+    @property
+    def visible(self) -> bool:
+        """Override the visible property for virtual elements without a live COM pointer."""
+        return True
 
 
 class BasicGrounding(ABC):
