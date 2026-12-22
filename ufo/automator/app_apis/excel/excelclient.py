@@ -108,9 +108,15 @@ class ExcelWinCOMReceiver(WinCOMReceiverBasic):
                 f"Error occurred while inserting table into {sheet_name}: {e}"
             )
 
+    def _get_sheet(self, sheet_name: Union[str, int]) -> Any:
+        try:
+            return self.com_object.Sheets(sheet_name)
+        except Exception as e:
+            raise RuntimeError(f"Could not access sheet {sheet_name!r}: {e}") from e
+
     def select_table_range(
         self,
-        sheet_name: str,
+        sheet_name: Union[str, int],
         start_row: int,
         start_col: int,
         end_row: int,
@@ -118,7 +124,7 @@ class ExcelWinCOMReceiver(WinCOMReceiverBasic):
     ) -> str:
         """
         Select a range of cells in the sheet.
-        :param sheet_name: The sheet name.
+        :param sheet_name: The sheet name or one-based index.
         :param start_row: The start row.
         :param start_col: The start column.
         :param end_row: The end row. If ==-1, select to the end of the document with content.
@@ -126,20 +132,13 @@ class ExcelWinCOMReceiver(WinCOMReceiverBasic):
         :return: A message indicating whether the range is selected successfully or not.
         """
 
-        sheet_list = [sheet.Name for sheet in self.com_object.Sheets]
-        if sheet_name not in sheet_list:
-            print(
-                f"Sheet {sheet_name} not found in the workbook, using the first sheet."
-            )
-            sheet_name = 1
-
         if str(start_col).isalpha():
             start_col = self.letters_to_number(start_col)
 
         if str(end_col).isalpha():
             end_col = self.letters_to_number(end_col)
 
-        sheet = self.com_object.Sheets(sheet_name)
+        sheet = self._get_sheet(sheet_name)
 
         if end_row == -1:
             end_row = sheet.Rows.Count
@@ -147,6 +146,7 @@ class ExcelWinCOMReceiver(WinCOMReceiverBasic):
             end_col = sheet.Columns.Count
 
         try:
+            sheet.Activate()
             sheet.Range(
                 sheet.Cells(start_row, start_col), sheet.Cells(end_row, end_col)
             ).Select()
@@ -220,7 +220,7 @@ class ExcelWinCOMReceiver(WinCOMReceiverBasic):
 
     def get_range_values(
         self,
-        sheet_name: str,
+        sheet_name: Union[str, int],
         start_row: int,
         start_col: int,
         end_row: int = -1,
@@ -230,7 +230,7 @@ class ExcelWinCOMReceiver(WinCOMReceiverBasic):
         Get values from Excel sheet starting at (start_row, start_col) to (end_row, end_col).
         If end_row or end_col is -1, it automatically extends to the last used row or column.
 
-        :param sheet_name: The name of the sheet.
+        :param sheet_name: The sheet name or one-based index.
         :param start_row: Starting row index (1-based)
         :param start_col: Starting column index (1-based)
         :param end_row: Ending row index, -1 means go to the last used row
@@ -238,14 +238,7 @@ class ExcelWinCOMReceiver(WinCOMReceiverBasic):
         :return: List of lists (2D) containing the values
         """
 
-        sheet_list = [sheet.Name for sheet in self.com_object.Sheets]
-        if sheet_name not in sheet_list:
-            print(
-                f"Sheet {sheet_name} not found in the workbook, using the first sheet."
-            )
-            sheet_name = 1
-
-        sheet = self.com_object.Sheets(sheet_name)
+        sheet = self._get_sheet(sheet_name)
 
         used_range = sheet.UsedRange
         last_row = used_range.Row + used_range.Rows.Count - 1
