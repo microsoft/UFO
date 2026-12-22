@@ -368,6 +368,7 @@ class Trajectory:
         self,
         output_path: str,
         key_shown: List[str] = [
+            "agent_type",
             "request",
             "subtask",
             "thought",
@@ -423,13 +424,17 @@ class Trajectory:
 
             file.write("\n")
 
-            for data in self.app_agent_log:
-                step = data.get("session_step")
+            for position, data in enumerate(self.step_log):
+                if data.get("agent_type") not in ("HostAgent", "AppAgent"):
+                    continue
+                step = data.get("session_step", data.get("step", position))
                 file.write(f"### Step {step}:\n")
                 for key, value in data.items():
                     if key in key_shown:
-                        if key == "action":
-                            if len(value) > 0:
+                        if key == "agent_type":
+                            file.write(f"- **Agent**: {value}\n")
+                        elif key == "action":
+                            if value:
                                 file.write(
                                     f"- **Action**: {value[0].get('action_string')}\n"
                                 )
@@ -440,19 +445,16 @@ class Trajectory:
                             file.write(f"- **{key.title()}**: {value}\n")
                 file.write("\n")
 
-                annotated_screenshot_filename = os.path.basename(
-                    data.get("annotated_screenshot_path", "")
-                )
-                selected_control_screenshot_filename = os.path.basename(
-                    data.get("selected_control_screenshot_path", "")
-                )
-
-                file.write(
-                    f'<div style="display: flex; justify-content: center;">\n'
-                    f'  <img src="{os.path.join("./", annotated_screenshot_filename)}" width="45%" />\n'
-                    f'  <img src="{os.path.join("./", selected_control_screenshot_filename)}" width="45%" />\n'
-                    f"</div>\n\n"
-                )
+                screenshots = [
+                    os.path.basename(data[key])
+                    for key in ("annotated_screenshot_path", "selected_control_screenshot_path")
+                    if data.get(key)
+                ]
+                if screenshots:
+                    file.write('<div style="display: flex; justify-content: center;">\n')
+                    for filename in screenshots:
+                        file.write(f'  <img src="./{filename}" width="45%" />\n')
+                    file.write("</div>\n\n")
 
         console.print(f"✅ Markdown file saved to {output_path}.", style="green")
 
