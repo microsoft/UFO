@@ -34,7 +34,8 @@
 
 ### table2markdown
 
-Convert an Excel sheet to Markdown format table.
+Convert an Excel sheet to a Markdown table.
+The table uses the underlying cell values, so a rate stored as `0.05` appears as `0.05` even when Excel displays `5%`.
 
 #### Parameters
 
@@ -58,10 +59,10 @@ result = await computer.run_actions([
 ])
 
 # Output:
-# | Product | Q1 | Q2 | Q3 | Q4 |
-# |---------|----|----|----|----|
-# | A       | 100| 150| 120| 180|
-# | B       | 200| 180| 210| 190|
+# | Item   | Price   | Rate   |
+# |:-------|:--------|:-------|
+# | A      | 101.75  | 0.05   |
+# | B      | 88.5    | 0.4    |
 ```
 
 ---

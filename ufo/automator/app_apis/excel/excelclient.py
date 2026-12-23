@@ -62,20 +62,13 @@ class ExcelWinCOMReceiver(WinCOMReceiverBasic):
             if len(data_list) == 0:
                 return "Empty sheet"
 
-            # First row as header, rest as data
-            if len(data_list) == 1:
-                # Only header, no data rows
-                df = pd.DataFrame(columns=data_list[0])
-            else:
-                df = pd.DataFrame(data_list[1:], columns=data_list[0])
-
-            # Drop the rows with all NaN values
+            # Keep blanks and integers intact until each cell is formatted.
+            df = pd.DataFrame(data_list[1:], columns=data_list[0], dtype=object)
             df = df.dropna(axis=0, how="all")
+            df = df.apply(lambda column: column.map(self.format_value))
 
-            # Convert the values to strings - use map instead of deprecated applymap
-            df = df.applymap(self.format_value)
-
-            return df.to_markdown(index=False)
+            # Prevent tabulate from parsing the formatted cells and rounding again.
+            return df.to_markdown(index=False, disable_numparse=True)
         except Exception as e:
             raise RuntimeError(
                 f"Error occurred while converting table to markdown: {e}"
@@ -357,9 +350,11 @@ class ExcelWinCOMReceiver(WinCOMReceiverBasic):
         :param value: The value to be converted.
         :return: The converted string.
         """
-        if isinstance(value, (int, float)):
-            return "{:.0f}".format(value)
-        return value
+        if isinstance(value, bool) or (
+            isinstance(value, float) and value.is_integer()
+        ):
+            return str(int(value))
+        return "" if value is None else str(value)
 
     @property
     def type_name(self):
