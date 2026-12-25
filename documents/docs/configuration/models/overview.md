@@ -41,7 +41,7 @@ UFO supports a wide variety of LLM models and APIs. You can configure different 
 - ✅ OpenAI GPT-4o, GPT-4-turbo
 - ✅ Azure OpenAI (vision-enabled deployments)
 - ✅ Google Gemini (all 1.5+ models)
-- ✅ Claude 3+ (all variants)
+- ✅ [Claude models with image input](./claude.md)
 - ✅ Qwen-VL models
 - ⚠️ Ollama (llava models only)
 - ❌ DeepSeek (text-only)
@@ -79,7 +79,7 @@ APP_AGENT:
 # Use Claude for evaluation
 EVALUATION_AGENT:
   API_TYPE: "claude"
-  API_MODEL: "claude-3-5-sonnet-20241022"
+  API_MODEL: "claude-sonnet-4-6"
 ```
 
 ## Getting Started

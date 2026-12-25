@@ -90,7 +90,7 @@ HOST_AGENT:
   API_TYPE: "claude"
   API_BASE: "https://api.anthropic.com"
   API_KEY: "YOUR_CLAUDE_API_KEY"
-  API_MODEL: "claude-3-5-sonnet-20241022"
+  API_MODEL: "claude-sonnet-4-6"
   API_VERSION: "2023-06-01"
 ```
 
@@ -315,7 +315,7 @@ EVALUATION_AGENT:
   API_TYPE: "claude"
   API_BASE: "https://api.anthropic.com"
   API_KEY: "YOUR_CLAUDE_KEY"
-  API_MODEL: "claude-3-5-sonnet-20241022"
+  API_MODEL: "claude-sonnet-4-6"
 ```
 
 ## Model Recommendations
@@ -326,7 +326,7 @@ EVALUATION_AGENT:
 |-------|----------|------|------|
 | **gpt-4o** | OpenAI | Best overall, fast, multimodal | $$ |
 | **gpt-4-turbo** | OpenAI | Good quality, cheaper than GPT-4 | Slower |
-| **claude-3-5-sonnet** | Anthropic | Excellent reasoning | No vision API yet |
+| **claude-sonnet-4-6** | Anthropic | Supports screenshot input | Screenshots add input tokens |
 | **gemini-2.0-flash** | Google | Fast, cheap, multimodal | New, less tested |
 
 ### For APP_AGENT (Execution)
