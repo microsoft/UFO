@@ -30,7 +30,7 @@ HOST_AGENT:
   API_TYPE: "claude"  # Use Claude API
   API_BASE: "https://api.anthropic.com"  # Claude API endpoint
   API_KEY: "YOUR_CLAUDE_API_KEY"  # Your Claude API key
-  API_MODEL: "claude-3-5-sonnet-20241022"  # Model name
+  API_MODEL: "claude-sonnet-4-6"  # Claude API model ID
   API_VERSION: "2023-06-01"  # API version
 
 APP_AGENT:
@@ -38,25 +38,24 @@ APP_AGENT:
   API_TYPE: "claude"
   API_BASE: "https://api.anthropic.com"
   API_KEY: "YOUR_CLAUDE_API_KEY"
-  API_MODEL: "claude-3-5-sonnet-20241022"
+  API_MODEL: "claude-sonnet-4-6"
   API_VERSION: "2023-06-01"
 ```
 
 **Configuration Fields:**
 
-- **`VISUAL_MODE`**: Set to `True` to enable vision capabilities. Most Claude 3+ models support visual inputs (see [Claude models](https://www.anthropic.com/pricing#anthropic-api))
+- **`VISUAL_MODE`**: Set to `True` to include screenshots. Choose a model that supports image input.
 - **`API_TYPE`**: Use `"claude"` for Claude API (case-sensitive in code: lowercase)
 - **`API_BASE`**: Claude API endpoint - `https://api.anthropic.com`
 - **`API_KEY`**: Your Anthropic API key from the console
-- **`API_MODEL`**: Model identifier (e.g., `claude-3-5-sonnet-20241022`, `claude-3-opus-20240229`)
+- **`API_MODEL`**: Claude API model ID available to your Anthropic account.
 - **`API_VERSION`**: API version identifier
 
-**Available Models:**
+**Choosing a model**
 
-- **Claude 3.5 Sonnet**: `claude-3-5-sonnet-20241022` - Best balance of intelligence and speed
-- **Claude 3 Opus**: `claude-3-opus-20240229` - Most capable model
-- **Claude 3 Sonnet**: `claude-3-sonnet-20240229` - Balanced performance
-- **Claude 3 Haiku**: `claude-3-haiku-20240307` - Fast and cost-effective
+The example uses Claude Sonnet 4.6 for both agents. To use a different model, copy its **Claude API ID** from Anthropic's [model overview](https://platform.claude.com/docs/en/models/overview) into each agent's `API_MODEL` field.
+
+If an older configuration stops working, check [model deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations) for the retirement date and recommended replacement.
 
 **For detailed configuration options, see:**
 
